@@ -1,0 +1,1770 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>NoteFlow — Your Smart Notebook</title>
+
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='100' fill='%230f0f13'/%3E%3Ctext x='256' y='340' font-size='300' text-anchor='middle' fill='%237c6af7'%3E📝%3C/text%3E%3C/svg%3E"/>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=DM+Sans:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet"/>
+<style>
+  /* ─── CSS Variables — Dark Mode (default) ─── */
+  :root {
+    --bg: #0f0f13;
+    --surface: #1a1a22;
+    --surface2: #22222e;
+    --border: #2e2e3e;
+    --accent: #7c6af7;
+    --accent2: #f76a8a;
+    --accent3: #6af7c8;
+    --text: #e8e8f0;
+    --text2: #9898b0;
+    --text3: #5a5a72;
+    --sidebar: 260px;
+    --radius: 14px;
+    --radius-sm: 8px;
+    --shadow: 0 8px 32px rgba(0,0,0,0.4);
+    --shadow-sm: 0 2px 12px rgba(0,0,0,0.3);
+    --font-body: 'DM Sans', sans-serif;
+    --font-display: 'Playfair Display', serif;
+    --font-mono: 'JetBrains Mono', monospace;
+  }
+
+  /* ─── Light Mode ─── */
+  body.light {
+    --bg: #f4f4f8;
+    --surface: #ffffff;
+    --surface2: #eeeef5;
+    --border: #dcdce8;
+    --accent: #6254e8;
+    --accent2: #e8395a;
+    --accent3: #18c99a;
+    --text: #16161e;
+    --text2: #52526e;
+    --text3: #a0a0be;
+    --shadow: 0 8px 32px rgba(0,0,0,0.12);
+    --shadow-sm: 0 2px 12px rgba(0,0,0,0.08);
+  }
+  body.light .note-card[data-bg="default"] { background: #ffffff; border: 1px solid var(--border); }
+  body.light .note-card[data-bg="b1"] { background: linear-gradient(135deg,#dde4f7,#c8d8f5); }
+  body.light .note-card[data-bg="b2"] { background: linear-gradient(135deg,#ede8ff,#dbd0ff); }
+  body.light .note-card[data-bg="b3"] { background: linear-gradient(135deg,#e0f5e8,#c8f0d8); }
+  body.light .note-card[data-bg="b4"] { background: linear-gradient(135deg,#fde8e8,#fac8c8); }
+  body.light .note-card[data-bg="b5"] { background: linear-gradient(135deg,#fef3e0,#fde0b0); }
+  body.light .note-card[data-bg="b6"] { background: linear-gradient(135deg,#e0f0ff,#c8e4ff); }
+  body.light #note-content-area { color: var(--text); }
+  body.light .bg-swatch[data-bg="default"] { background: #eeeef5; }
+
+  /* ─── Theme Toggle Button ─── */
+  .theme-toggle {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text2);
+    border-radius: 30px;
+    padding: 5px 10px 5px 6px;
+    font-size: 12px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-family: var(--font-body);
+    transition: all .2s;
+    white-space: nowrap;
+  }
+  .theme-toggle:hover { border-color: var(--accent); color: var(--accent); }
+  .toggle-track {
+    width: 34px; height: 18px;
+    background: var(--border);
+    border-radius: 20px;
+    position: relative;
+    transition: background .3s;
+    flex-shrink: 0;
+  }
+  body.light .toggle-track { background: var(--accent); }
+  .toggle-thumb {
+    width: 12px; height: 12px;
+    background: #fff;
+    border-radius: 50%;
+    position: absolute;
+    top: 3px; left: 3px;
+    transition: transform .3s;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.3);
+  }
+  body.light .toggle-thumb { transform: translateX(16px); }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: var(--font-body);
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    display: flex;
+    overflow: hidden;
+  }
+
+  /* ─── Scrollbar ─── */
+  ::-webkit-scrollbar { width: 5px; height: 5px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 10px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+
+  /* ─── Sidebar ─── */
+  #sidebar {
+    width: var(--sidebar);
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    z-index: 10;
+  }
+
+  .brand {
+    padding: 24px 20px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .brand h1 {
+    font-family: var(--font-display);
+    font-size: 22px;
+    font-weight: 700;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    letter-spacing: -0.5px;
+  }
+  .brand p { font-size: 11px; color: var(--text3); margin-top: 2px; }
+
+  .search-wrap {
+    padding: 14px 14px 10px;
+    border-bottom: 1px solid var(--border);
+  }
+  .search-wrap input {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 9px 14px 9px 36px;
+    color: var(--text);
+    font-family: var(--font-body);
+    font-size: 13px;
+    outline: none;
+    transition: border-color .2s;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%235a5a72' stroke-width='2'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='m21 21-4.35-4.35'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: 12px center;
+  }
+  .search-wrap input:focus { border-color: var(--accent); }
+  .search-wrap input::placeholder { color: var(--text3); }
+
+  .sidebar-nav {
+    padding: 10px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    font-size: 13px;
+    color: var(--text2);
+    transition: all .15s;
+    border: none;
+    background: none;
+    width: 100%;
+    text-align: left;
+  }
+  .nav-item:hover, .nav-item.active {
+    background: var(--surface2);
+    color: var(--text);
+  }
+  .nav-item.active { color: var(--accent); }
+  .nav-item i { width: 16px; font-size: 14px; }
+  .nav-badge {
+    margin-left: auto;
+    background: var(--accent);
+    color: #fff;
+    font-size: 10px;
+    font-weight: 600;
+    padding: 1px 6px;
+    border-radius: 20px;
+    min-width: 18px;
+    text-align: center;
+  }
+
+  .sidebar-footer {
+    margin-top: auto;
+    padding: 14px;
+    border-top: 1px solid var(--border);
+  }
+  .btn-new {
+    width: 100%;
+    padding: 11px;
+    background: linear-gradient(135deg, var(--accent), #5a4fd4);
+    border: none;
+    border-radius: var(--radius-sm);
+    color: #fff;
+    font-family: var(--font-body);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    transition: all .2s;
+    letter-spacing: 0.3px;
+  }
+  .btn-new:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(124,106,247,0.4); }
+  .btn-new:active { transform: none; }
+
+  /* ─── Main Area ─── */
+  #main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .topbar {
+    padding: 16px 24px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    background: var(--surface);
+    flex-shrink: 0;
+  }
+  .topbar h2 {
+    font-family: var(--font-display);
+    font-size: 18px;
+    font-weight: 600;
+    flex: 1;
+  }
+  .view-btns { display: flex; gap: 4px; }
+  .view-btn {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text2);
+    padding: 7px 10px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    font-size: 13px;
+    transition: all .15s;
+  }
+  .view-btn.active, .view-btn:hover { color: var(--accent); border-color: var(--accent); background: rgba(124,106,247,0.08); }
+
+  /* ─── Notes Grid ─── */
+  #notes-container {
+    flex: 1;
+    overflow-y: auto;
+    padding: 24px;
+  }
+
+  #notes-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 18px;
+  }
+  #notes-grid.list-view {
+    grid-template-columns: 1fr;
+    max-width: 700px;
+  }
+
+  /* ─── Note Card ─── */
+  .note-card {
+    border-radius: var(--radius);
+    overflow: hidden;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    cursor: pointer;
+    transition: transform .2s, box-shadow .2s;
+    box-shadow: var(--shadow-sm);
+    min-height: 160px;
+    border: 1px solid rgba(255,255,255,0.06);
+    animation: fadeUp .3s ease both;
+  }
+  .note-card:hover { transform: translateY(-3px); box-shadow: var(--shadow); }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Note backgrounds */
+  .note-card[data-bg="default"] { background: var(--surface2); }
+  .note-card[data-bg="b1"] { background: linear-gradient(135deg,#1a1a2e,#16213e); }
+  .note-card[data-bg="b2"] { background: linear-gradient(135deg,#1e1a2e,#2d1b4e); }
+  .note-card[data-bg="b3"] { background: linear-gradient(135deg,#1a2e1e,#162e1b); }
+  .note-card[data-bg="b4"] { background: linear-gradient(135deg,#2e1a1a,#4e1b1b); }
+  .note-card[data-bg="b5"] { background: linear-gradient(135deg,#2e2a1a,#4e3c1b); }
+  .note-card[data-bg="b6"] { background: linear-gradient(135deg,#1a2a2e,#1b3c4e); }
+  .note-card[data-bg="custom"] { /* bg set via inline style */ }
+
+  /* Pattern overlays */
+  .note-card[data-pattern="dots"]::before,
+  .note-card[data-pattern="grid"]::before,
+  .note-card[data-pattern="lines"]::before,
+  .note-card[data-pattern="waves"]::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    opacity: 0.07;
+    pointer-events: none;
+    z-index: 0;
+  }
+  .note-card[data-pattern="dots"]::before {
+    background-image: radial-gradient(circle, #fff 1px, transparent 1px);
+    background-size: 16px 16px;
+  }
+  .note-card[data-pattern="grid"]::before {
+    background-image: linear-gradient(#fff 1px, transparent 1px), linear-gradient(90deg, #fff 1px, transparent 1px);
+    background-size: 20px 20px;
+  }
+  .note-card[data-pattern="lines"]::before {
+    background-image: repeating-linear-gradient(0deg, transparent, transparent 18px, #fff 18px, #fff 19px);
+  }
+  .note-card[data-pattern="waves"]::before {
+    background: repeating-linear-gradient(-45deg, transparent, transparent 8px, rgba(255,255,255,0.06) 8px, rgba(255,255,255,0.06) 9px);
+  }
+
+  .note-content-wrap {
+    flex: 1;
+    padding: 16px;
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .note-title-display {
+    font-weight: 600;
+    font-size: 15px;
+    color: var(--text);
+    line-height: 1.3;
+    word-break: break-word;
+  }
+  .note-body-display {
+    font-size: 13px;
+    color: var(--text2);
+    line-height: 1.6;
+    flex: 1;
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 4;
+    -webkit-box-orient: vertical;
+    word-break: break-word;
+  }
+  .note-date {
+    font-size: 10px;
+    color: var(--text3);
+    font-family: var(--font-mono);
+    margin-top: 4px;
+  }
+
+  .note-attachments-preview {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    padding: 0 16px 10px;
+    position: relative;
+    z-index: 1;
+  }
+  .attach-thumb {
+    width: 44px;
+    height: 44px;
+    border-radius: 6px;
+    object-fit: cover;
+    border: 1px solid rgba(255,255,255,0.1);
+  }
+  .attach-file-chip {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    background: rgba(255,255,255,0.08);
+    border-radius: 20px;
+    padding: 3px 8px;
+    font-size: 10px;
+    color: var(--text2);
+    max-width: 80px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .note-card-footer {
+    padding: 10px 14px;
+    border-top: 1px solid rgba(255,255,255,0.05);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    position: relative;
+    z-index: 1;
+  }
+  .note-action {
+    background: none;
+    border: none;
+    color: var(--text3);
+    cursor: pointer;
+    padding: 5px 7px;
+    border-radius: 6px;
+    font-size: 12px;
+    transition: all .15s;
+  }
+  .note-action:hover { color: var(--text); background: rgba(255,255,255,0.07); }
+  .note-action.locked { color: var(--accent2); }
+  .note-action.pin-active { color: #f7c96a; }
+  .note-action.delete-btn:hover { color: var(--accent2); }
+
+  /* ─── Empty State ─── */
+  .empty-state {
+    grid-column: 1/-1;
+    text-align: center;
+    padding: 80px 20px;
+  }
+  .empty-state .icon { font-size: 56px; margin-bottom: 16px; opacity: 0.25; }
+  .empty-state h3 { font-family: var(--font-display); font-size: 20px; color: var(--text2); }
+  .empty-state p { font-size: 13px; color: var(--text3); margin-top: 6px; }
+
+  /* ─── Modal Overlay ─── */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.7);
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    backdrop-filter: blur(6px);
+    animation: fadeIn .2s ease;
+  }
+  .modal-overlay.hidden { display: none; }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+  /* ─── Note Editor Modal ─── */
+  .note-editor {
+    background: var(--surface);
+    border-radius: var(--radius);
+    width: 100%;
+    max-width: 720px;
+    max-height: 92vh;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 24px 80px rgba(0,0,0,0.6);
+    border: 1px solid var(--border);
+    animation: slideUp .25s ease;
+    overflow: hidden;
+  }
+  @keyframes slideUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .editor-topbar {
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+  .editor-topbar input[type="text"] {
+    flex: 1;
+    background: none;
+    border: none;
+    color: var(--text);
+    font-family: var(--font-display);
+    font-size: 18px;
+    font-weight: 600;
+    outline: none;
+  }
+  .editor-topbar input::placeholder { color: var(--text3); }
+  .editor-close {
+    background: none;
+    border: none;
+    color: var(--text2);
+    font-size: 18px;
+    cursor: pointer;
+    padding: 6px;
+    border-radius: 6px;
+    line-height: 1;
+    transition: all .15s;
+  }
+  .editor-close:hover { color: var(--accent2); background: rgba(247,106,138,0.1); }
+
+  /* Toolbar */
+  .editor-toolbar {
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    flex-shrink: 0;
+    background: var(--surface2);
+  }
+  .toolbar-sep { width: 1px; height: 20px; background: var(--border); margin: 0 2px; }
+  .tb-btn {
+    background: none;
+    border: none;
+    color: var(--text2);
+    cursor: pointer;
+    padding: 5px 8px;
+    border-radius: 6px;
+    font-size: 13px;
+    transition: all .15s;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .tb-btn:hover, .tb-btn.active { background: rgba(124,106,247,0.15); color: var(--accent); }
+  .tb-select {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 4px 8px;
+    font-size: 12px;
+    cursor: pointer;
+    outline: none;
+    font-family: var(--font-body);
+  }
+  .tb-select:focus { border-color: var(--accent); }
+
+  /* Bg/Pattern Row */
+  .bg-toolbar {
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    flex-shrink: 0;
+    background: var(--surface);
+  }
+  .bg-toolbar label { font-size: 11px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.8px; }
+  .bg-swatch {
+    width: 24px; height: 24px;
+    border-radius: 50%;
+    cursor: pointer;
+    border: 2px solid transparent;
+    transition: all .15s;
+  }
+  .bg-swatch:hover, .bg-swatch.active { border-color: #fff; transform: scale(1.15); }
+  .bg-swatch[data-bg="default"] { background: var(--surface2); }
+  .bg-swatch[data-bg="b1"] { background: linear-gradient(135deg,#1a1a2e,#16213e); }
+  .bg-swatch[data-bg="b2"] { background: linear-gradient(135deg,#1e1a2e,#4a2070); }
+  .bg-swatch[data-bg="b3"] { background: linear-gradient(135deg,#1a2e1e,#1f5c25); }
+  .bg-swatch[data-bg="b4"] { background: linear-gradient(135deg,#2e1a1a,#7c1b1b); }
+  .bg-swatch[data-bg="b5"] { background: linear-gradient(135deg,#2e2a1a,#8c6020); }
+  .bg-swatch[data-bg="b6"] { background: linear-gradient(135deg,#1a2a2e,#1b5c8c); }
+  .custom-color-wrap { display: flex; align-items: center; gap: 5px; }
+  .custom-color-wrap input[type="color"] {
+    width: 24px; height: 24px;
+    border: none; border-radius: 50%;
+    background: none; cursor: pointer; padding: 0;
+  }
+  .bg-toolbar-sep { width: 1px; height: 20px; background: var(--border); }
+  .pattern-btn {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text2);
+    border-radius: 5px;
+    padding: 4px 8px;
+    font-size: 10px;
+    cursor: pointer;
+    transition: all .15s;
+  }
+  .pattern-btn:hover, .pattern-btn.active { border-color: var(--accent); color: var(--accent); background: rgba(124,106,247,0.1); }
+
+  /* Editor body */
+  .editor-body {
+    flex: 1;
+    overflow-y: auto;
+    position: relative;
+  }
+  #note-content-area {
+    width: 100%;
+    min-height: 240px;
+    height: 100%;
+    background: transparent;
+    border: none;
+    color: var(--text);
+    font-family: var(--font-body);
+    font-size: 14px;
+    line-height: 1.8;
+    padding: 18px;
+    outline: none;
+    resize: none;
+  }
+  #note-content-area::placeholder { color: var(--text3); }
+
+  /* Attachments section */
+  .attachments-section {
+    padding: 14px 18px;
+    border-top: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .attachments-label {
+    font-size: 11px;
+    color: var(--text3);
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  #attach-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 10px;
+    min-height: 0;
+  }
+  .attach-item {
+    position: relative;
+    border-radius: 8px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+  }
+  .attach-item img {
+    width: 72px;
+    height: 72px;
+    object-fit: cover;
+    display: block;
+  }
+  .attach-item .file-chip {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 12px;
+    font-size: 11px;
+    color: var(--text2);
+    background: var(--surface2);
+    max-width: 140px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .attach-remove {
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    background: rgba(0,0,0,0.7);
+    border: none;
+    color: #fff;
+    border-radius: 50%;
+    width: 18px;
+    height: 18px;
+    font-size: 10px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+  }
+  .attach-remove:hover { background: var(--accent2); }
+  .btn-attach {
+    background: var(--surface2);
+    border: 1px dashed var(--border);
+    color: var(--text2);
+    border-radius: 8px;
+    padding: 8px 14px;
+    font-size: 12px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: all .15s;
+    font-family: var(--font-body);
+  }
+  .btn-attach:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* Editor footer */
+  .editor-footer {
+    padding: 12px 16px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+    background: var(--surface2);
+  }
+  .editor-footer-left { display: flex; gap: 8px; align-items: center; }
+  .lock-toggle {
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--text2);
+    border-radius: var(--radius-sm);
+    padding: 7px 12px;
+    font-size: 12px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    transition: all .15s;
+    font-family: var(--font-body);
+  }
+  .lock-toggle.locked { border-color: var(--accent2); color: var(--accent2); background: rgba(247,106,138,0.08); }
+  .lock-toggle:hover { border-color: var(--accent); color: var(--accent); }
+  .btn-save {
+    background: linear-gradient(135deg, var(--accent), #5a4fd4);
+    border: none;
+    color: #fff;
+    border-radius: var(--radius-sm);
+    padding: 8px 22px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: var(--font-body);
+    transition: all .2s;
+  }
+  .btn-save:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(124,106,247,0.4); }
+
+  /* ─── Lock Modal ─── */
+  .lock-modal {
+    background: var(--surface);
+    border-radius: var(--radius);
+    padding: 32px;
+    width: 320px;
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow);
+    animation: slideUp .25s ease;
+    text-align: center;
+  }
+  .lock-modal .lock-icon {
+    font-size: 36px;
+    color: var(--accent2);
+    margin-bottom: 14px;
+    display: block;
+  }
+  .lock-modal h3 {
+    font-family: var(--font-display);
+    font-size: 18px;
+    margin-bottom: 6px;
+  }
+  .lock-modal p { font-size: 12px; color: var(--text2); margin-bottom: 18px; }
+  .pin-input-wrap {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    margin-bottom: 18px;
+  }
+  .pin-digit {
+    width: 44px;
+    height: 52px;
+    background: var(--surface2);
+    border: 2px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-size: 22px;
+    font-weight: 700;
+    text-align: center;
+    outline: none;
+    caret-color: var(--accent);
+    font-family: var(--font-mono);
+    transition: border-color .2s;
+  }
+  .pin-digit:focus { border-color: var(--accent); }
+  .lock-modal-btns { display: flex; gap: 10px; }
+  .btn-cancel-lock {
+    flex: 1;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: var(--radius-sm);
+    padding: 10px;
+    font-size: 13px;
+    cursor: pointer;
+    font-family: var(--font-body);
+    transition: all .15s;
+  }
+  .btn-cancel-lock:hover { border-color: var(--accent); color: var(--accent); }
+  .btn-confirm-lock {
+    flex: 1;
+    background: linear-gradient(135deg, var(--accent2), #c0394d);
+    border: none;
+    color: #fff;
+    border-radius: var(--radius-sm);
+    padding: 10px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: var(--font-body);
+  }
+  .pin-error { color: var(--accent2); font-size: 12px; margin-top: -10px; margin-bottom: 10px; }
+
+  /* ─── Toast ─── */
+  #toast {
+    position: fixed;
+    bottom: 28px;
+    left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 10px 20px;
+    border-radius: 30px;
+    font-size: 13px;
+    box-shadow: var(--shadow);
+    opacity: 0;
+    transition: all .3s;
+    z-index: 999;
+    white-space: nowrap;
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* ─── Tag chip ─── */
+  .tag-chip {
+    display: inline-block;
+    background: rgba(124,106,247,0.15);
+    color: var(--accent);
+    border-radius: 20px;
+    padding: 2px 8px;
+    font-size: 10px;
+    margin-right: 4px;
+  }
+
+  /* ─── Stats bar ─── */
+  .stats-bar {
+    padding: 8px 24px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    gap: 18px;
+    background: var(--surface);
+    flex-shrink: 0;
+  }
+  .stat-item { font-size: 11px; color: var(--text3); display: flex; align-items: center; gap: 5px; }
+  .stat-item span { color: var(--text2); font-weight: 500; }
+
+  /* ─── Floating Action Button (Mobile) ─── */
+  #fab {
+    display: none;
+    position: fixed;
+    bottom: 90px;
+    right: 20px;
+    width: 62px;
+    height: 62px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--accent), #5a4fd4);
+    border: none;
+    color: #fff;
+    font-size: 26px;
+    cursor: pointer;
+    box-shadow: 0 6px 28px rgba(124,106,247,0.6);
+    z-index: 200;
+    align-items: center;
+    justify-content: center;
+    transition: transform .2s, box-shadow .2s;
+  }
+  #fab:hover { box-shadow: 0 8px 32px rgba(124,106,247,0.8); }
+  #fab:active { transform: scale(0.92); }
+
+  /* ─── Mobile Bottom Nav ─── */
+  #mobile-nav {
+    display: none;
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    padding: 10px 0 14px;
+    z-index: 50;
+    justify-content: space-around;
+    align-items: center;
+  }
+  .mob-nav-btn {
+    background: none;
+    border: none;
+    color: var(--text3);
+    font-size: 20px;
+    cursor: pointer;
+    padding: 6px 16px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    font-family: var(--font-body);
+    transition: color .15s;
+  }
+  .mob-nav-btn span { font-size: 10px; }
+  .mob-nav-btn.active { color: var(--accent); }
+
+  /* ─── Mobile Search Bar ─── */
+  #mobile-search {
+    display: none;
+    padding: 10px 14px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+  }
+  #mobile-search input {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 9px 14px 9px 36px;
+    color: var(--text);
+    font-family: var(--font-body);
+    font-size: 13px;
+    outline: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%235a5a72' stroke-width='2'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='m21 21-4.35-4.35'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: 12px center;
+  }
+  #mobile-search input::placeholder { color: var(--text3); }
+  #mobile-search input:focus { border-color: var(--accent); }
+
+  /* Responsive */
+  @media (max-width: 768px) {
+    #sidebar { display: none !important; }
+    #mobile-new-btn { display: flex !important; }
+    #mobile-nav { display: flex !important; }
+    #mobile-search { display: block !important; }
+    #fab { display: flex !important; }
+    #notes-grid { grid-template-columns: 1fr 1fr; gap: 12px; }
+    #notes-container { padding: 14px 14px 110px; }
+    .note-editor {
+      max-width: 100%;
+      border-radius: 0;
+      max-height: 100vh;
+      height: 100vh;
+      border-radius: 20px 20px 0 0;
+    }
+    .modal-overlay { padding: 0; align-items: flex-end; background: rgba(0,0,0,0.75); }
+    .stats-bar { display: none; }
+    .topbar { padding: 12px 16px; }
+    .topbar h2 { font-size: 16px; }
+    .editor-toolbar { gap: 4px; overflow-x: auto; flex-wrap: nowrap; }
+    .bg-toolbar { overflow-x: auto; flex-wrap: nowrap; }
+    .tb-select { font-size: 11px; padding: 3px 5px; }
+    .theme-toggle span:last-child { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ─── SIDEBAR ─── -->
+<aside id="sidebar">
+  <div class="brand">
+    <h1>NoteFlow</h1>
+    <p>Your smart notebook</p>
+  </div>
+  <div class="search-wrap">
+    <input type="text" id="search-input" placeholder="Search notes…" oninput="filterNotes()"/>
+  </div>
+  <nav class="sidebar-nav">
+    <button class="nav-item active" onclick="setFilter('all',this)">
+      <i class="fa-solid fa-layer-group"></i> All Notes
+      <span class="nav-badge" id="badge-all">0</span>
+    </button>
+    <button class="nav-item" onclick="setFilter('pinned',this)">
+      <i class="fa-solid fa-thumbtack"></i> Pinned
+      <span class="nav-badge" id="badge-pinned" style="background:var(--accent2)">0</span>
+    </button>
+    <button class="nav-item" onclick="setFilter('locked',this)">
+      <i class="fa-solid fa-lock"></i> Locked
+      <span class="nav-badge" id="badge-locked" style="background:#6af7c8;color:#000">0</span>
+    </button>
+    <button class="nav-item" onclick="setFilter('photos',this)">
+      <i class="fa-solid fa-image"></i> With Media
+    </button>
+    <div style="height:1px;background:var(--border);margin:8px 0"></div>
+    <button class="nav-item" onclick="exportNotes()">
+      <i class="fa-solid fa-download"></i> Export JSON
+    </button>
+    <button class="nav-item" onclick="document.getElementById('import-file').click()">
+      <i class="fa-solid fa-upload"></i> Import JSON
+    </button>
+    <input type="file" id="import-file" accept=".json" style="display:none" onchange="importNotes(this)"/>
+  </nav>
+  <div class="sidebar-footer">
+    <button class="btn-new" onclick="openEditor()">
+      <i class="fa-solid fa-plus"></i> New Note
+    </button>
+  </div>
+</aside>
+
+<!-- ─── MAIN ─── -->
+<main id="main">
+  <div class="topbar">
+    <h2 id="topbar-title">All Notes</h2>
+    <div class="view-btns">
+      <button class="view-btn active" id="grid-btn" onclick="setView('grid')" title="Grid view"><i class="fa-solid fa-grip"></i></button>
+      <button class="view-btn" id="list-btn" onclick="setView('list')" title="List view"><i class="fa-solid fa-list"></i></button>
+    </div>
+    <button class="theme-toggle" onclick="toggleTheme()" id="theme-btn" title="Toggle theme">
+      <span id="theme-icon">🌙</span>
+      <div class="toggle-track"><div class="toggle-thumb"></div></div>
+      <span id="theme-label">Dark</span>
+    </button>
+    <button class="btn-new" onclick="openEditor()" id="mobile-new-btn" style="display:none;padding:8px 14px;font-size:12px;width:auto;">
+      <i class="fa-solid fa-plus"></i> New
+    </button>
+  </div>
+  <div class="stats-bar" id="stats-bar">
+    <div class="stat-item"><i class="fa-regular fa-file"></i> Total: <span id="stat-total">0</span></div>
+    <div class="stat-item"><i class="fa-solid fa-thumbtack"></i> Pinned: <span id="stat-pinned">0</span></div>
+    <div class="stat-item"><i class="fa-solid fa-lock"></i> Locked: <span id="stat-locked">0</span></div>
+    <div class="stat-item"><i class="fa-solid fa-paperclip"></i> With files: <span id="stat-files">0</span></div>
+  </div>
+  <div id="notes-container">
+    <div id="notes-grid">
+      <div class="empty-state">
+        <div class="icon">📝</div>
+        <h3>No notes yet</h3>
+        <p>Click "New Note" to get started</p>
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- ─── MOBILE SEARCH ─── -->
+<div id="mobile-search">
+  <input type="text" placeholder="Search notes…" oninput="document.getElementById('search-input').value=this.value;filterNotes()"/>
+</div>
+
+<!-- ─── FLOATING ACTION BUTTON ─── -->
+<button id="fab" onclick="openEditor()" title="New Note">
+  <i class="fa-solid fa-plus"></i>
+</button>
+
+<!-- ─── MOBILE BOTTOM NAV ─── -->
+<nav id="mobile-nav">
+  <button class="mob-nav-btn active" onclick="setMobileFilter('all',this)">
+    <i class="fa-solid fa-layer-group"></i><span>All</span>
+  </button>
+  <button class="mob-nav-btn" onclick="setMobileFilter('pinned',this)">
+    <i class="fa-solid fa-thumbtack"></i><span>Pinned</span>
+  </button>
+  <button class="mob-nav-btn" onclick="setMobileFilter('locked',this)">
+    <i class="fa-solid fa-lock"></i><span>Locked</span>
+  </button>
+  <button class="mob-nav-btn" onclick="setMobileFilter('photos',this)">
+    <i class="fa-solid fa-image"></i><span>Media</span>
+  </button>
+  <button class="mob-nav-btn" onclick="exportNotes()">
+    <i class="fa-solid fa-download"></i><span>Export</span>
+  </button>
+  <button class="mob-nav-btn" onclick="toggleTheme()" id="mob-theme-btn">
+    <i class="fa-solid fa-circle-half-stroke"></i><span id="mob-theme-label">Dark</span>
+  </button>
+</nav>
+
+<!-- ─── NOTE EDITOR MODAL ─── -->
+<div class="modal-overlay hidden" id="editor-overlay">
+  <div class="note-editor" id="note-editor">
+    <!-- Top bar -->
+    <div class="editor-topbar">
+      <input type="text" id="note-title" placeholder="Note title…"/>
+      <button class="editor-close" onclick="closeEditor()" title="Close">✕</button>
+    </div>
+
+    <!-- Formatting toolbar -->
+    <div class="editor-toolbar">
+      <button class="tb-btn" onclick="execCmd('bold')" title="Bold"><i class="fa-solid fa-bold"></i></button>
+      <button class="tb-btn" onclick="execCmd('italic')" title="Italic"><i class="fa-solid fa-italic"></i></button>
+      <button class="tb-btn" onclick="execCmd('underline')" title="Underline"><i class="fa-solid fa-underline"></i></button>
+      <button class="tb-btn" onclick="execCmd('strikeThrough')" title="Strike"><i class="fa-solid fa-strikethrough"></i></button>
+      <div class="toolbar-sep"></div>
+      <select class="tb-select" id="font-family-select" onchange="changeFont(this.value)" title="Font family">
+        <option value="'DM Sans',sans-serif">DM Sans</option>
+        <option value="'Playfair Display',serif">Playfair</option>
+        <option value="'JetBrains Mono',monospace">Mono</option>
+        <option value="Georgia,serif">Georgia</option>
+        <option value="'Courier New',monospace">Courier</option>
+        <option value="'Arial',sans-serif">Arial</option>
+        <option value="'Times New Roman',serif">Times New Roman</option>
+        <option value="'Trebuchet MS',sans-serif">Trebuchet</option>
+        <option value="'Comic Sans MS',cursive">Comic Sans</option>
+      </select>
+      <select class="tb-select" id="font-size-select" onchange="changeFontSize(this.value)" title="Font size">
+        <option value="11px">11</option>
+        <option value="12px">12</option>
+        <option value="13px" selected>13</option>
+        <option value="14px">14</option>
+        <option value="16px">16</option>
+        <option value="18px">18</option>
+        <option value="20px">20</option>
+        <option value="24px">24</option>
+        <option value="28px">28</option>
+        <option value="32px">32</option>
+      </select>
+      <div class="toolbar-sep"></div>
+      <button class="tb-btn" onclick="execCmd('insertUnorderedList')" title="Bullet list"><i class="fa-solid fa-list-ul"></i></button>
+      <button class="tb-btn" onclick="execCmd('insertOrderedList')" title="Numbered list"><i class="fa-solid fa-list-ol"></i></button>
+      <div class="toolbar-sep"></div>
+      <button class="tb-btn" onclick="execCmd('justifyLeft')" title="Left"><i class="fa-solid fa-align-left"></i></button>
+      <button class="tb-btn" onclick="execCmd('justifyCenter')" title="Center"><i class="fa-solid fa-align-center"></i></button>
+      <button class="tb-btn" onclick="execCmd('justifyRight')" title="Right"><i class="fa-solid fa-align-right"></i></button>
+      <div class="toolbar-sep"></div>
+      <input type="color" id="text-color" value="#e8e8f0" onchange="changeTextColor(this.value)" title="Text color" style="width:24px;height:24px;border:none;background:none;cursor:pointer;border-radius:50%;padding:0"/>
+      <input type="color" id="highlight-color" value="#7c6af7" onchange="changeHighlight(this.value)" title="Highlight" style="width:24px;height:24px;border:none;background:none;cursor:pointer;border-radius:50%;padding:0;opacity:0.7"/>
+    </div>
+
+    <!-- Background toolbar -->
+    <div class="bg-toolbar">
+      <label>Background</label>
+      <div class="bg-swatch active" data-bg="default" onclick="setNoteBg('default',this)" title="Default"></div>
+      <div class="bg-swatch" data-bg="b1" onclick="setNoteBg('b1',this)" title="Midnight"></div>
+      <div class="bg-swatch" data-bg="b2" onclick="setNoteBg('b2',this)" title="Purple"></div>
+      <div class="bg-swatch" data-bg="b3" onclick="setNoteBg('b3',this)" title="Forest"></div>
+      <div class="bg-swatch" data-bg="b4" onclick="setNoteBg('b4',this)" title="Crimson"></div>
+      <div class="bg-swatch" data-bg="b5" onclick="setNoteBg('b5',this)" title="Amber"></div>
+      <div class="bg-swatch" data-bg="b6" onclick="setNoteBg('b6',this)" title="Ocean"></div>
+      <div class="custom-color-wrap" title="Custom color">
+        <input type="color" id="custom-bg-color" value="#1a1a22" onchange="setCustomBg(this.value)"/>
+      </div>
+      <div class="bg-toolbar-sep"></div>
+      <label>Pattern</label>
+      <button class="pattern-btn active" data-pattern="none" onclick="setPattern('none',this)">None</button>
+      <button class="pattern-btn" data-pattern="dots" onclick="setPattern('dots',this)">Dots</button>
+      <button class="pattern-btn" data-pattern="grid" onclick="setPattern('grid',this)">Grid</button>
+      <button class="pattern-btn" data-pattern="lines" onclick="setPattern('lines',this)">Lines</button>
+      <button class="pattern-btn" data-pattern="waves" onclick="setPattern('waves',this)">Waves</button>
+    </div>
+
+    <!-- Editor content area -->
+    <div class="editor-body" id="editor-body-wrap">
+      <div id="note-content-area" contenteditable="true" spellcheck="true" data-placeholder="Start writing your note…"></div>
+    </div>
+
+    <!-- Attachments -->
+    <div class="attachments-section">
+      <div class="attachments-label">
+        <i class="fa-solid fa-paperclip"></i> Attachments
+      </div>
+      <div id="attach-list"></div>
+      <label class="btn-attach">
+        <i class="fa-solid fa-plus"></i> Add Photo / File
+        <input type="file" multiple id="file-input" style="display:none" onchange="handleFiles(this.files)"/>
+      </label>
+    </div>
+
+    <!-- Footer -->
+    <div class="editor-footer">
+      <div class="editor-footer-left">
+        <button class="lock-toggle" id="lock-toggle-btn" onclick="toggleLock()">
+          <i class="fa-solid fa-lock-open"></i> Lock Note
+        </button>
+        <button class="tb-btn" onclick="pinCurrentNote()" id="pin-toggle-btn" title="Pin note">
+          <i class="fa-solid fa-thumbtack"></i> Pin
+        </button>
+      </div>
+      <button class="btn-save" onclick="saveNote()">Save Note</button>
+    </div>
+  </div>
+</div>
+
+<!-- ─── LOCK MODAL ─── -->
+<div class="modal-overlay hidden" id="lock-overlay">
+  <div class="lock-modal">
+    <span class="lock-icon"><i class="fa-solid fa-lock"></i></span>
+    <h3 id="lock-modal-title">Set Note PIN</h3>
+    <p id="lock-modal-desc">Enter a 4-digit PIN to protect this note.</p>
+    <div class="pin-input-wrap" id="pin-inputs">
+      <input class="pin-digit" maxlength="1" type="password" inputmode="numeric" pattern="[0-9]"/>
+      <input class="pin-digit" maxlength="1" type="password" inputmode="numeric" pattern="[0-9]"/>
+      <input class="pin-digit" maxlength="1" type="password" inputmode="numeric" pattern="[0-9]"/>
+      <input class="pin-digit" maxlength="1" type="password" inputmode="numeric" pattern="[0-9]"/>
+    </div>
+    <p class="pin-error hidden" id="pin-error">Incorrect PIN. Try again.</p>
+    <div class="lock-modal-btns">
+      <button class="btn-cancel-lock" onclick="closeLockModal()">Cancel</button>
+      <button class="btn-confirm-lock" id="lock-confirm-btn" onclick="confirmPin()">Confirm</button>
+    </div>
+  </div>
+</div>
+
+<!-- ─── TOAST ─── -->
+<div id="toast"></div>
+
+  <div style="flex:1">
+    <div style="font-weight:600;font-size:14px;color:#e8e8f0">Install NoteFlow</div>
+    <div style="font-size:12px;color:#9898b0;margin-top:2px">Add to home screen for app experience</div>
+  </div>
+  <button onclick="installApp()" style="
+    background:linear-gradient(135deg,#7c6af7,#5a4fd4);
+    border:none; color:#fff;
+    padding:9px 18px; border-radius:8px;
+    font-size:13px; font-weight:600;
+    cursor:pointer; font-family:'DM Sans',sans-serif;
+    white-space:nowrap;
+  ">Install App</button>
+  <button onclick="dismissBanner()" style="
+    background:none; border:none;
+    color:#5a5a72; font-size:18px;
+    cursor:pointer; padding:4px 8px;
+  ">✕</button>
+</div>
+
+<script>
+// ─── State ───────────────────────────────────────────────
+let notes = JSON.parse(localStorage.getItem('nf_notes') || '[]');
+let currentNoteId = null;
+let currentFilter = 'all';
+let currentView = 'grid';
+let lockMode = null; // 'set' | 'verify'
+let lockCallback = null;
+let editorBg = 'default';
+let editorBgColor = '';
+let editorPattern = 'none';
+let editorLocked = false;
+let editorPin = '';
+let editorPinned = false;
+let attachments = []; // {name, type, dataUrl}
+
+// ─── Init ─────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+  initPinInputs();
+  renderNotes();
+  updateBadges();
+  // placeholder for contenteditable
+  const ca = document.getElementById('note-content-area');
+  ca.addEventListener('focus', () => ca.classList.add('focused'));
+  ca.addEventListener('blur',  () => ca.classList.remove('focused'));
+});
+
+// ─── Note CRUD ────────────────────────────────────────────
+function generateId() { return Date.now().toString(36) + Math.random().toString(36).slice(2); }
+
+function openEditor(id = null) {
+  currentNoteId = id;
+  attachments = [];
+  editorBg = 'default';
+  editorBgColor = '';
+  editorPattern = 'none';
+  editorLocked = false;
+  editorPin = '';
+  editorPinned = false;
+
+  const titleInput = document.getElementById('note-title');
+  const contentArea = document.getElementById('note-content-area');
+
+  if (id) {
+    const note = notes.find(n => n.id === id);
+    if (!note) return;
+
+    if (note.locked) {
+      lockMode = 'verify';
+      lockCallback = () => { openEditorFill(note); showModal('editor-overlay'); };
+      showLockModal('Unlock Note', 'Enter your PIN to access this note.', 'Unlock');
+      note._unlockPin = note.pin;
+      return;
+    }
+    openEditorFill(note);
+  } else {
+    titleInput.value = '';
+    contentArea.innerHTML = '';
+    renderAttachments();
+    setActiveBgSwatch('default');
+    setActivePattern('none');
+    updateLockBtn();
+    updatePinBtn();
+    applyEditorBg();
+  }
+  showModal('editor-overlay');
+}
+
+function openEditorFill(note) {
+  editorBg = note.bg || 'default';
+  editorBgColor = note.bgColor || '';
+  editorPattern = note.pattern || 'none';
+  editorLocked = !!note.locked;
+  editorPin = note.pin || '';
+  editorPinned = !!note.pinned;
+  attachments = note.attachments ? JSON.parse(JSON.stringify(note.attachments)) : [];
+
+  document.getElementById('note-title').value = note.title || '';
+  document.getElementById('note-content-area').innerHTML = note.content || '';
+  document.getElementById('font-family-select').value = note.fontFamily || "'DM Sans',sans-serif";
+  document.getElementById('font-size-select').value = note.fontSize || '13px';
+  document.getElementById('note-content-area').style.fontFamily = note.fontFamily || '';
+  document.getElementById('note-content-area').style.fontSize = note.fontSize || '';
+
+  setActiveBgSwatch(editorBg);
+  setActivePattern(editorPattern);
+  renderAttachments();
+  updateLockBtn();
+  updatePinBtn();
+  applyEditorBg();
+}
+
+function closeEditor() {
+  document.getElementById('editor-overlay').classList.add('hidden');
+  currentNoteId = null;
+  attachments = [];
+}
+
+function saveNote() {
+  const title = document.getElementById('note-title').value.trim();
+  const content = document.getElementById('note-content-area').innerHTML.trim();
+  const fontFamily = document.getElementById('font-family-select').value;
+  const fontSize = document.getElementById('font-size-select').value;
+
+  if (!title && !content) { showToast('⚠️ Add a title or content first'); return; }
+
+  const now = new Date().toLocaleString('en-IN', { dateStyle:'medium', timeStyle:'short' });
+
+  if (currentNoteId) {
+    const idx = notes.findIndex(n => n.id === currentNoteId);
+    if (idx > -1) {
+      notes[idx] = { ...notes[idx], title, content, fontFamily, fontSize,
+        bg: editorBg, bgColor: editorBgColor, pattern: editorPattern,
+        locked: editorLocked, pin: editorPin, pinned: editorPinned,
+        attachments: JSON.parse(JSON.stringify(attachments)), modified: now };
+    }
+  } else {
+    notes.unshift({ id: generateId(), title, content, fontFamily, fontSize,
+      bg: editorBg, bgColor: editorBgColor, pattern: editorPattern,
+      locked: editorLocked, pin: editorPin, pinned: editorPinned,
+      attachments: JSON.parse(JSON.stringify(attachments)), created: now, modified: now });
+  }
+
+  persist();
+  closeEditor();
+  renderNotes();
+  updateBadges();
+  showToast('✅ Note saved!');
+}
+
+function deleteNote(id, e) {
+  e && e.stopPropagation();
+  if (!confirm('Delete this note?')) return;
+  notes = notes.filter(n => n.id !== id);
+  persist();
+  renderNotes();
+  updateBadges();
+  showToast('🗑️ Note deleted');
+}
+
+function togglePin(id, e) {
+  e && e.stopPropagation();
+  const n = notes.find(n => n.id === id);
+  if (n) { n.pinned = !n.pinned; persist(); renderNotes(); updateBadges(); }
+}
+
+function persist() { localStorage.setItem('nf_notes', JSON.stringify(notes)); }
+
+// ─── Render ───────────────────────────────────────────────
+function renderNotes(list = null) {
+  const grid = document.getElementById('notes-grid');
+  grid.innerHTML = '';
+  grid.className = currentView === 'list' ? 'list-view' : '';
+
+  let filtered = list || getFilteredNotes();
+
+  // pinned first
+  filtered = [...filtered.filter(n=>n.pinned), ...filtered.filter(n=>!n.pinned)];
+
+  if (!filtered.length) {
+    grid.innerHTML = `<div class="empty-state">
+      <div class="icon">📭</div>
+      <h3>Nothing here</h3>
+      <p>Try a different filter or create a new note</p>
+    </div>`;
+    updateStats();
+    return;
+  }
+
+  filtered.forEach((note, i) => {
+    const card = document.createElement('div');
+    card.className = 'note-card';
+    card.dataset.bg = note.bg || 'default';
+    card.dataset.pattern = note.pattern || 'none';
+    if (note.bg === 'custom' && note.bgColor) card.style.background = note.bgColor;
+    card.style.animationDelay = (i * 0.04) + 's';
+    card.onclick = () => openEditor(note.id);
+
+    // Attachments preview
+    let thumbsHtml = '';
+    if (note.attachments && note.attachments.length) {
+      thumbsHtml = '<div class="note-attachments-preview">';
+      note.attachments.slice(0,4).forEach(a => {
+        if (a.type && a.type.startsWith('image/')) {
+          thumbsHtml += `<img class="attach-thumb" src="${a.dataUrl}" alt="${a.name}"/>`;
+        } else {
+          thumbsHtml += `<div class="attach-file-chip"><i class="fa-solid fa-file"></i>${a.name}</div>`;
+        }
+      });
+      thumbsHtml += '</div>';
+    }
+
+    const bodyText = note.content ? note.content.replace(/<[^>]*>/g,'') : '';
+
+    card.innerHTML = `
+      <div class="note-content-wrap">
+        ${note.pinned ? '<span class="tag-chip"><i class="fa-solid fa-thumbtack"></i> pinned</span>' : ''}
+        ${note.locked ? '<span class="tag-chip" style="background:rgba(247,106,138,0.15);color:var(--accent2)"><i class="fa-solid fa-lock"></i> locked</span>' : ''}
+        <div class="note-title-display" style="font-family:${note.fontFamily||'inherit'}">${note.title || '<em style="opacity:.5">Untitled</em>'}</div>
+        <div class="note-body-display" style="font-family:${note.fontFamily||'inherit'};font-size:${note.fontSize||'13px'}">${bodyText}</div>
+        <div class="note-date">${note.modified || note.created || ''}</div>
+      </div>
+      ${thumbsHtml}
+      <div class="note-card-footer">
+        <button class="note-action ${note.pinned?'pin-active':''}" onclick="togglePin('${note.id}',event)" title="Pin">
+          <i class="fa-solid fa-thumbtack"></i>
+        </button>
+        <button class="note-action ${note.locked?'locked':''}" onclick="quickLockToggle('${note.id}',event)" title="${note.locked?'Unlock':'Lock'}">
+          <i class="fa-solid fa-${note.locked?'lock':'lock-open'}"></i>
+        </button>
+        <button class="note-action delete-btn" onclick="deleteNote('${note.id}',event)" title="Delete">
+          <i class="fa-solid fa-trash"></i>
+        </button>
+        ${note.attachments&&note.attachments.length ? `<span style="margin-left:auto;font-size:10px;color:var(--text3)"><i class="fa-solid fa-paperclip"></i> ${note.attachments.length}</span>` : ''}
+      </div>`;
+    grid.appendChild(card);
+  });
+
+  updateStats(filtered);
+}
+
+function getFilteredNotes() {
+  const q = document.getElementById('search-input').value.toLowerCase();
+  return notes.filter(n => {
+    if (currentFilter === 'pinned' && !n.pinned) return false;
+    if (currentFilter === 'locked' && !n.locked) return false;
+    if (currentFilter === 'photos' && !(n.attachments && n.attachments.length)) return false;
+    if (q && !(n.title||'').toLowerCase().includes(q) && !(n.content||'').replace(/<[^>]*>/g,'').toLowerCase().includes(q)) return false;
+    return true;
+  });
+}
+
+function filterNotes() { renderNotes(); }
+
+function setFilter(f, btn) {
+  currentFilter = f;
+  document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  const titles = {all:'All Notes', pinned:'Pinned Notes', locked:'Locked Notes', photos:'With Media'};
+  document.getElementById('topbar-title').textContent = titles[f] || 'Notes';
+  renderNotes();
+}
+
+function setView(v) {
+  currentView = v;
+  document.getElementById('grid-btn').classList.toggle('active', v==='grid');
+  document.getElementById('list-btn').classList.toggle('active', v==='list');
+  renderNotes();
+}
+
+function updateBadges() {
+  document.getElementById('badge-all').textContent = notes.length;
+  document.getElementById('badge-pinned').textContent = notes.filter(n=>n.pinned).length;
+  document.getElementById('badge-locked').textContent = notes.filter(n=>n.locked).length;
+}
+
+function updateStats(filtered = null) {
+  const list = filtered || notes;
+  document.getElementById('stat-total').textContent = notes.length;
+  document.getElementById('stat-pinned').textContent = notes.filter(n=>n.pinned).length;
+  document.getElementById('stat-locked').textContent = notes.filter(n=>n.locked).length;
+  document.getElementById('stat-files').textContent = notes.filter(n=>n.attachments&&n.attachments.length).length;
+}
+
+// ─── Formatting ───────────────────────────────────────────
+function execCmd(cmd, val = null) {
+  document.getElementById('note-content-area').focus();
+  document.execCommand(cmd, false, val);
+}
+function changeFont(f) {
+  document.getElementById('note-content-area').style.fontFamily = f;
+}
+function changeFontSize(s) {
+  document.getElementById('note-content-area').style.fontSize = s;
+}
+function changeTextColor(c) { execCmd('foreColor', c); }
+function changeHighlight(c) { execCmd('hiliteColor', c); }
+
+// ─── Background / Pattern ─────────────────────────────────
+function setNoteBg(bg, el) {
+  editorBg = bg;
+  editorBgColor = '';
+  setActiveBgSwatch(bg);
+  applyEditorBg();
+}
+function setCustomBg(color) {
+  editorBg = 'custom';
+  editorBgColor = color;
+  setActiveBgSwatch('custom');
+  applyEditorBg();
+}
+function setActiveBgSwatch(bg) {
+  document.querySelectorAll('.bg-swatch').forEach(s => s.classList.remove('active'));
+  const el = document.querySelector(`.bg-swatch[data-bg="${bg}"]`);
+  if (el) el.classList.add('active');
+}
+function setPattern(p, btn) {
+  editorPattern = p;
+  setActivePattern(p);
+}
+function setActivePattern(p) {
+  document.querySelectorAll('.pattern-btn').forEach(b => b.classList.remove('active'));
+  const el = document.querySelector(`.pattern-btn[data-pattern="${p}"]`);
+  if (el) el.classList.add('active');
+}
+function applyEditorBg() {
+  // Visual preview in editor — applies pattern/bg classes to the editor modal
+  const editor = document.getElementById('note-editor');
+  const body = document.getElementById('editor-body-wrap');
+  // We just update the bg of the editor body for live preview
+  const bgMap = {
+    default: 'var(--surface)',
+    b1: 'linear-gradient(135deg,#1a1a2e,#16213e)',
+    b2: 'linear-gradient(135deg,#1e1a2e,#2d1b4e)',
+    b3: 'linear-gradient(135deg,#1a2e1e,#162e1b)',
+    b4: 'linear-gradient(135deg,#2e1a1a,#4e1b1b)',
+    b5: 'linear-gradient(135deg,#2e2a1a,#4e3c1b)',
+    b6: 'linear-gradient(135deg,#1a2a2e,#1b3c4e)',
+    custom: editorBgColor
+  };
+  body.style.background = bgMap[editorBg] || 'var(--surface)';
+}
+
+// ─── Attachments ──────────────────────────────────────────
+function handleFiles(files) {
+  Array.from(files).forEach(file => {
+    if (file.size > 5 * 1024 * 1024) { showToast('⚠️ File too large (max 5MB)'); return; }
+    const reader = new FileReader();
+    reader.onload = e => {
+      attachments.push({ name: file.name, type: file.type, dataUrl: e.target.result });
+      renderAttachments();
+    };
+    reader.readAsDataURL(file);
+  });
+  document.getElementById('file-input').value = '';
+}
+
+function renderAttachments() {
+  const list = document.getElementById('attach-list');
+  list.innerHTML = '';
+  attachments.forEach((a, i) => {
+    const item = document.createElement('div');
+    item.className = 'attach-item';
+    if (a.type && a.type.startsWith('image/')) {
+      item.innerHTML = `<img src="${a.dataUrl}" alt="${a.name}"/>
+        <button class="attach-remove" onclick="removeAttachment(${i})">✕</button>`;
+    } else {
+      item.innerHTML = `<div class="file-chip"><i class="fa-solid fa-file"></i>${a.name}</div>
+        <button class="attach-remove" onclick="removeAttachment(${i})">✕</button>`;
+    }
+    list.appendChild(item);
+  });
+}
+
+function removeAttachment(i) {
+  attachments.splice(i, 1);
+  renderAttachments();
+}
+
+// ─── Lock / PIN ───────────────────────────────────────────
+function toggleLock() {
+  if (editorLocked) {
+    // unlock → verify pin first
+    lockMode = 'verify';
+    lockCallback = () => { editorLocked = false; editorPin = ''; updateLockBtn(); showToast('🔓 Note unlocked'); };
+    showLockModal('Unlock Note', 'Enter your PIN to unlock.', 'Unlock');
+  } else {
+    lockMode = 'set';
+    lockCallback = (pin) => { editorLocked = true; editorPin = pin; updateLockBtn(); showToast('🔒 Note locked'); };
+    showLockModal('Set PIN', 'Choose a 4-digit PIN to lock this note.', 'Lock');
+  }
+}
+
+function quickLockToggle(id, e) {
+  e && e.stopPropagation();
+  const note = notes.find(n => n.id === id);
+  if (!note) return;
+  if (note.locked) {
+    lockMode = 'verify';
+    lockCallback = () => {
+      note.locked = false;
+      note.pin = '';
+      persist();
+      renderNotes();
+      updateBadges();
+      showToast('🔓 Note unlocked');
+    };
+    note._unlockPin = note.pin;
+    showLockModal('Unlock Note', 'Enter PIN to unlock.', 'Unlock');
+  } else {
+    lockMode = 'set';
+    lockCallback = (pin) => {
+      note.locked = true;
+      note.pin = pin;
+      persist();
+      renderNotes();
+      updateBadges();
+      showToast('🔒 Note locked');
+    };
+    showLockModal('Lock Note', 'Set a 4-digit PIN.', 'Lock');
+  }
+}
+
+function updateLockBtn() {
+  const btn = document.getElementById('lock-toggle-btn');
+  btn.classList.toggle('locked', editorLocked);
+  btn.innerHTML = editorLocked
+    ? '<i class="fa-solid fa-lock"></i> Locked'
+    : '<i class="fa-solid fa-lock-open"></i> Lock Note';
+}
+
+function pinCurrentNote() { editorPinned = !editorPinned; updatePinBtn(); }
+function updatePinBtn() {
+  const btn = document.getElementById('pin-toggle-btn');
+  btn.classList.toggle('active', editorPinned);
+  btn.innerHTML = `<i class="fa-solid fa-thumbtack"></i> ${editorPinned ? 'Pinned' : 'Pin'}`;
+}
+
+// Lock modal helpers
+function showLockModal(title, desc, confirmLabel) {
+  document.getElementById('lock-modal-title').textContent = title;
+  document.getElementById('lock-modal-desc').textContent = desc;
+  document.getElementById('lock-confirm-btn').textContent = confirmLabel;
+  document.getElementById('pin-error').classList.add('hidden');
+  clearPins();
+  showModal('lock-overlay');
+  document.querySelector('.pin-digit').focus();
+}
+function closeLockModal() { document.getElementById('lock-overlay').classList.add('hidden'); }
+
+function confirmPin() {
+  const pin = Array.from(document.querySelectorAll('.pin-digit')).map(i=>i.value).join('');
+  if (pin.length < 4) { showPinError('Enter all 4 digits'); return; }
+
+  if (lockMode === 'set') {
+    closeLockModal();
+    lockCallback && lockCallback(pin);
+  } else {
+    // verify
+    const verifyPin = editorPin || (notes.find(n=>n.id===currentNoteId) || {})._unlockPin || (notes.find(n=>n.id===currentNoteId) || {}).pin;
+    if (pin === verifyPin) {
+      closeLockModal();
+      lockCallback && lockCallback();
+    } else {
+      showPinError('Incorrect PIN. Try again.');
+      clearPins();
+    }
+  }
+}
+
+function showPinError(msg) {
+  const el = document.getElementById('pin-error');
+  el.textContent = msg;
+  el.classList.remove('hidden');
+}
+function clearPins() {
+  document.querySelectorAll('.pin-digit').forEach(i => i.value = '');
+  document.querySelector('.pin-digit').focus();
+}
+
+function initPinInputs() {
+  const digits = document.querySelectorAll('.pin-digit');
+  digits.forEach((d, i) => {
+    d.addEventListener('input', () => {
+      d.value = d.value.replace(/\D/,'');
+      if (d.value && i < digits.length - 1) digits[i+1].focus();
+      if (i === digits.length - 1 && d.value) confirmPin();
+    });
+    d.addEventListener('keydown', e => {
+      if (e.key === 'Backspace' && !d.value && i > 0) digits[i-1].focus();
+      if (e.key === 'Enter') confirmPin();
+    });
+  });
+}
+
+// ─── Modal helpers ────────────────────────────────────────
+function showModal(id) { document.getElementById(id).classList.remove('hidden'); }
+
+document.getElementById('editor-overlay').addEventListener('click', function(e) {
+  if (e.target === this) closeEditor();
+});
+document.getElementById('lock-overlay').addEventListener('click', function(e) {
+  if (e.target === this) closeLockModal();
+});
+
+// ─── Export / Import ─────────────────────────────────────
+function exportNotes() {
+  const data = JSON.stringify(notes, null, 2);
+  const blob = new Blob([data], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'noteflow-backup.json';
+  a.click();
+  showToast('📦 Notes exported');
+}
+function importNotes(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const imported = JSON.parse(e.target.result);
+      if (Array.isArray(imported)) {
+        notes = [...imported, ...notes];
+        persist(); renderNotes(); updateBadges();
+        showToast(`📥 Imported ${imported.length} notes`);
+      }
+    } catch { showToast('⚠️ Invalid JSON file'); }
+  };
+  reader.readAsText(file);
+  input.value = '';
+}
+
+// ─── Toast ───────────────────────────────────────────────
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2800);
+}
+
+// ─── Theme Toggle ────────────────────────────────────────
+function toggleTheme() {
+  const isLight = document.body.classList.toggle('light');
+  localStorage.setItem('nf_theme', isLight ? 'light' : 'dark');
+  updateThemeUI(isLight);
+}
+function updateThemeUI(isLight) {
+  const icon = document.getElementById('theme-icon');
+  const label = document.getElementById('theme-label');
+  const mobLabel = document.getElementById('mob-theme-label');
+  if (icon) icon.textContent = isLight ? '☀️' : '🌙';
+  if (label) label.textContent = isLight ? 'Light' : 'Dark';
+  if (mobLabel) mobLabel.textContent = isLight ? 'Light' : 'Dark';
+}
+// Load saved theme
+(function() {
+  const saved = localStorage.getItem('nf_theme');
+  if (saved === 'light') {
+    document.body.classList.add('light');
+    updateThemeUI(true);
+  }
+})();
+
+// Mobile filter
+function setMobileFilter(f, btn) {
+  currentFilter = f;
+  document.querySelectorAll('.mob-nav-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  const titles = {all:'All Notes', pinned:'Pinned Notes', locked:'Locked Notes', photos:'With Media'};
+  document.getElementById('topbar-title').textContent = titles[f] || 'Notes';
+  renderNotes();
+}
+
+// Keyboard shortcut: Ctrl+N for new note
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'n') { e.preventDefault(); openEditor(); }
+  if (e.key === 'Escape') { closeEditor(); closeLockModal(); }
+});
+</script>
+</body>
+</html>
